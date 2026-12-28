@@ -8,17 +8,14 @@ into one usable application lifecycle.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Any, Mapping
+from typing import Any
 
 from agent_lab.agents.model_agent import ModelAgent, ModelAgentConfig
 from agent_lab.models.manager import (
     ModelManager,
     ModelManagerConfig,
 )
-from agent_lab.runtime import (
-    AgentRuntime,
-    TaskResult,
-)
+from agent_lab.runtime import AgentRuntime, TaskResult
 
 
 @dataclass(frozen=True, slots=True)
