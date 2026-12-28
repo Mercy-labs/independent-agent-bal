@@ -1,5 +1,12 @@
 
-"""A real model-backed agent powered by the shared ModelGateway."""
+"""Independent Agent Laboratory — Model Agent.
+
+A model-backed agent that executes assigned tasks through the
+central ModelGateway.
+
+The agent does not manage API credentials or execute tools.
+Those responsibilities belong to dedicated subsystems.
+"""
 
 from __future__ import annotations
 
@@ -24,34 +31,45 @@ class ModelAgentConfig:
     name: str
     description: str
     system_prompt: str
+
     model: str | None = None
     provider_name: str | None = None
+
     temperature: float = 0.2
     max_output_tokens: int = 4096
 
     def __post_init__(self) -> None:
         if not self.agent_id.strip():
-            raise ValueError("agent_id cannot be empty")
+            raise ValueError("agent_id cannot be empty.")
+
         if not self.name.strip():
-            raise ValueError("name cannot be empty")
+            raise ValueError("name cannot be empty.")
+
         if not self.system_prompt.strip():
-            raise ValueError("system_prompt cannot be empty")
+            raise ValueError("system_prompt cannot be empty.")
+
         if not 0.0 <= self.temperature <= 2.0:
-            raise ValueError("temperature must be between 0 and 2")
+            raise ValueError(
+                "temperature must be between 0 and 2."
+            )
+
         if self.max_output_tokens < 1:
-            raise ValueError("max_output_tokens must be positive")
+            raise ValueError(
+                "max_output_tokens must be positive."
+            )
+
         if self.model is not None and not self.model.strip():
-            raise ValueError("model cannot be blank")
-        if self.provider_name is not None and not self.provider_name.strip():
-            raise ValueError("provider_name cannot be blank")
+            raise ValueError("model cannot be blank.")
+
+        if (
+            self.provider_name is not None
+            and not self.provider_name.strip()
+        ):
+            raise ValueError("provider_name cannot be blank.")
 
 
 class ModelAgent:
-    """An agent that performs tasks using a configured language model.
-
-    The agent does not own provider credentials. It uses the shared
-    ModelGateway so that provider management remains centralised.
-    """
+    """An agent that performs tasks using a language model."""
 
     def __init__(
         self,
@@ -63,6 +81,8 @@ class ModelAgent:
 
     @property
     def metadata(self) -> AgentMetadata:
+        """Return the agent's registration metadata."""
+
         return AgentMetadata(
             agent_id=self.config.agent_id,
             name=self.config.name,
@@ -75,35 +95,41 @@ class ModelAgent:
             ),
         )
 
-    async def execute(self, context: AgentContext) -> dict[str, Any]:
-        """Execute one model-backed task and return its result."""
+    async def execute(
+        self,
+        context: AgentContext,
+    ) -> dict[str, Any]:
+        """Execute an assigned task through the model gateway."""
 
         if context.agent_id != self.config.agent_id:
             raise ValueError(
                 f"Task assigned to {context.agent_id!r}, "
-                f"but this agent is {self.config.agent_id!r}"
+                f"but this agent is {self.config.agent_id!r}."
             )
 
         if not isinstance(context.payload, Mapping):
-            raise TypeError("Agent task payload must be a mapping")
+            raise TypeError(
+                "Agent task payload must be a mapping."
+            )
 
         task = context.payload.get("task")
 
         if not isinstance(task, str) or not task.strip():
             raise ValueError(
-                "Agent task payload must contain a non-empty 'task' string"
+                "Agent payload requires a non-empty 'task' string."
             )
 
         additional_context = context.payload.get("context")
 
-        if additional_context is not None and not isinstance(
-            additional_context, str
-        ):
-            raise TypeError("'context' must be a string when provided")
+        if additional_context is not None:
+            if not isinstance(additional_context, str):
+                raise TypeError(
+                    "'context' must be a string when provided."
+                )
 
         await context.report_progress(
             0.05,
-            "Preparing model request",
+            "Preparing model request.",
         )
 
         messages: list[Message] = [
@@ -145,7 +171,7 @@ class ModelAgent:
 
         await context.report_progress(
             0.25,
-            "Sending request to model provider",
+            "Sending request to model provider.",
         )
 
         response = await self._gateway.generate(
@@ -155,14 +181,14 @@ class ModelAgent:
 
         await context.report_progress(
             0.85,
-            "Processing model response",
+            "Processing model response.",
         )
 
         tool_calls = [
             {
-                "tool_call_id": call.tool_call_id,
+                "call_id": call.call_id,
                 "name": call.name,
-                "arguments": call.arguments,
+                "arguments": dict(call.arguments),
             }
             for call in response.tool_calls
         ]
@@ -171,7 +197,16 @@ class ModelAgent:
             "input_tokens": response.usage.input_tokens,
             "output_tokens": response.usage.output_tokens,
             "total_tokens": response.usage.total_tokens,
+            "cached_input_tokens": (
+                response.usage.cached_input_tokens
+            ),
         }
+
+        finish_reason = (
+            response.finish_reason.value
+            if isinstance(response.finish_reason, FinishReason)
+            else str(response.finish_reason)
+        )
 
         result = {
             "agent_id": self.config.agent_id,
@@ -180,18 +215,20 @@ class ModelAgent:
             "model": response.model,
             "provider": response.provider,
             "response_id": response.response_id,
-            "finish_reason": (
-                response.finish_reason.value
-                if isinstance(response.finish_reason, FinishReason)
-                else str(response.finish_reason)
-            ),
+            "finish_reason": finish_reason,
             "usage": usage,
             "tool_calls": tool_calls,
         }
 
         await context.report_progress(
             1.0,
-            "Model task completed",
+            "Model task completed.",
         )
 
         return result
+
+
+__all__ = [
+    "ModelAgentConfig",
+    "ModelAgent",
+]
