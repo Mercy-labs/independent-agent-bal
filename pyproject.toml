@@ -6,93 +6,70 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "independent-agent-lab"
 version = "0.1.0"
-description = "A research platform for independent, collaborative and autonomous AI agents."
+description = "An independent multi-agent research, execution and experimentation platform."
 readme = "README.md"
 requires-python = ">=3.11"
-license = { text = "MIT" }
-authors = [
-    { name = "Mercy-labs" }
-]
-keywords = [
-    "artificial-intelligence",
-    "multi-agent-systems",
-    "agent-orchestration",
-    "machine-learning",
-    "autonomous-research",
-    "distributed-systems"
-]
-classifiers = [
-    "Development Status :: 3 - Alpha",
-    "Intended Audience :: Developers",
-    "License :: OSI Approved :: MIT License",
-    "Programming Language :: Python :: 3",
-    "Programming Language :: Python :: 3.11",
-    "Programming Language :: Python :: 3.12",
-    "Programming Language :: Python :: 3.13",
-    "Topic :: Scientific/Engineering :: Artificial Intelligence"
-]
+license = { text = "Proprietary" }
 
 dependencies = [
-    "pydantic>=2.10,<3.0",
-    "pydantic-settings>=2.7,<3.0",
-    "httpx>=0.28,<1.0",
-    "tenacity>=9.0,<10.0",
-    "structlog>=24.4,<26.0",
-    "typer>=0.15,<1.0",
-    "rich>=13.9,<15.0",
-    "aiosqlite>=0.20,<1.0",
-    "anyio>=4.7,<5.0",
-    "python-dotenv>=1.0,<2.0",
-    "PyYAML>=6.0,<7.0",
-    "jsonschema>=4.23,<5.0"
+    "pydantic>=2.10",
+    "pydantic-settings>=2.7",
+    "httpx>=0.28",
+    "anyio>=4.7",
+    "tenacity>=9.0",
+    "structlog>=24.4",
+    "aiosqlite>=0.20",
+    "sqlalchemy>=2.0",
+    "alembic>=1.14",
+    "python-dotenv>=1.0",
+    "PyYAML>=6.0",
+    "jsonschema>=4.23",
+    "typer>=0.15",
+    "rich>=13.9",
+    "orjson>=3.10",
+    "psutil>=6.1",
+    "cryptography>=44.0",
 ]
 
 [project.optional-dependencies]
-ml = [
+
+models = [
+    "openai>=1.60",
+    "anthropic>=0.45",
+    "huggingface-hub>=0.27",
+]
+
+machine-learning = [
     "torch>=2.5",
-    "transformers>=4.47",
+    "transformers>=4.48",
     "datasets>=3.2",
     "accelerate>=1.2",
-    "safetensors>=0.4"
+    "safetensors>=0.5",
+    "scikit-learn>=1.6",
+    "numpy>=2.2",
 ]
 
 research = [
-    "numpy>=2.1",
-    "scipy>=1.14",
-    "pandas>=2.2",
-    "scikit-learn>=1.6",
-    "sympy>=1.13",
-    "matplotlib>=3.9"
+    "beautifulsoup4>=4.12",
+    "lxml>=5.3",
+    "trafilatura>=2.0",
 ]
 
-browser = [
-    "beautifulsoup4>=4.12",
-    "trafilatura>=2.0"
+simulation = [
+    "gymnasium>=1.0",
+    "networkx>=3.4",
+    "numpy>=2.2",
 ]
 
 development = [
     "pytest>=8.3",
     "pytest-asyncio>=0.25",
     "pytest-cov>=6.0",
+    "pytest-timeout>=2.3",
     "ruff>=0.9",
     "mypy>=1.14",
-    "types-PyYAML>=6.0"
-]
-
-all = [
-    "torch>=2.5",
-    "transformers>=4.47",
-    "datasets>=3.2",
-    "accelerate>=1.2",
-    "safetensors>=0.4",
-    "numpy>=2.1",
-    "scipy>=1.14",
-    "pandas>=2.2",
-    "scikit-learn>=1.6",
-    "sympy>=1.13",
-    "matplotlib>=3.9",
-    "beautifulsoup4>=4.12",
-    "trafilatura>=2.0"
+    "pre-commit>=4.0",
+    "build>=1.2",
 ]
 
 [project.scripts]
@@ -101,6 +78,7 @@ agent-lab = "agent_lab.cli:app"
 [tool.setuptools.packages.find]
 where = ["."]
 include = ["agent_lab*"]
+namespaces = true
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
@@ -108,34 +86,38 @@ asyncio_mode = "auto"
 addopts = [
     "-ra",
     "--strict-markers",
-    "--strict-config"
+    "--strict-config",
 ]
 
+[tool.coverage.run]
+branch = true
+source = ["agent_lab"]
+
+[tool.coverage.report]
+show_missing = true
+fail_under = 0
+
 [tool.ruff]
-line-length = 100
 target-version = "py311"
-src = ["agent_lab", "tests"]
+line-length = 100
 
 [tool.ruff.lint]
 select = [
     "E",
     "F",
+    "W",
     "I",
     "B",
     "UP",
     "ASYNC",
-    "S"
+    "SIM",
 ]
 ignore = []
-
-[tool.ruff.format]
-quote-style = "double"
-indent-style = "space"
 
 [tool.mypy]
 python_version = "3.11"
 strict = true
-warn_unreachable = true
-warn_redundant_casts = true
-warn_unused_ignores = true
+warn_unused_configs = true
+disallow_untyped_defs = true
+check_untyped_defs = true
 no_implicit_optional = true
