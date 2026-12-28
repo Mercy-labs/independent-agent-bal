@@ -1,10 +1,10 @@
 
 """Independent Agent Laboratory — Model Manager.
 
-Creates and manages model providers and the central ModelGateway.
+Constructs and manages the model provider and central ModelGateway.
 
-API credentials are read from environment variables. They are
-never stored in source code or written to logs.
+Credentials are loaded from environment variables and are never
+written into source code or application logs.
 """
 
 from __future__ import annotations
@@ -21,39 +21,55 @@ class ModelManagerConfig:
     """Configuration for model-provider construction."""
 
     default_model: str = "gpt-4.1"
-    provider_name: str = "openai"
     api_key_environment_variable: str = "OPENAI_API_KEY"
     base_url: str | None = None
-    timeout: float = 120.0
-    max_retries: int = 3
-    max_concurrent_requests: int = 8
+    timeout_seconds: float = 120.0
+    provider_retries: int = 3
+    gateway_retries: int = 3
+    max_concurrent_requests_per_provider: int = 8
+    retry_base_delay: float = 1.0
+    retry_max_delay: float = 20.0
 
     def __post_init__(self) -> None:
         if not self.default_model.strip():
             raise ValueError("default_model cannot be empty.")
-
-        if not self.provider_name.strip():
-            raise ValueError("provider_name cannot be empty.")
 
         if not self.api_key_environment_variable.strip():
             raise ValueError(
                 "API key environment variable cannot be empty."
             )
 
-        if self.timeout <= 0:
-            raise ValueError("timeout must be positive.")
+        if self.timeout_seconds <= 0:
+            raise ValueError("timeout_seconds must be positive.")
 
-        if self.max_retries < 0:
-            raise ValueError("max_retries cannot be negative.")
-
-        if self.max_concurrent_requests < 1:
+        if self.provider_retries < 0:
             raise ValueError(
-                "max_concurrent_requests must be positive."
+                "provider_retries cannot be negative."
+            )
+
+        if self.gateway_retries < 0:
+            raise ValueError(
+                "gateway_retries cannot be negative."
+            )
+
+        if self.max_concurrent_requests_per_provider < 1:
+            raise ValueError(
+                "Concurrency must be at least one."
+            )
+
+        if self.retry_base_delay <= 0:
+            raise ValueError(
+                "retry_base_delay must be positive."
+            )
+
+        if self.retry_max_delay < self.retry_base_delay:
+            raise ValueError(
+                "retry_max_delay cannot be below retry_base_delay."
             )
 
 
 class ModelManager:
-    """Owns provider construction and gateway lifecycle."""
+    """Owns the provider and gateway lifecycle."""
 
     def __init__(
         self,
@@ -71,7 +87,7 @@ class ModelManager:
         cls,
         config: ModelManagerConfig | None = None,
     ) -> ModelManager:
-        """Build a working OpenAI-backed gateway from environment."""
+        """Construct a provider and gateway using environment credentials."""
 
         selected_config = config or ModelManagerConfig()
 
@@ -81,7 +97,7 @@ class ModelManager:
 
         if not api_key or not api_key.strip():
             raise RuntimeError(
-                "Missing model API credentials. Set the "
+                "Model API credentials are missing. Set the "
                 f"{selected_config.api_key_environment_variable} "
                 "environment variable before starting the system."
             )
@@ -90,21 +106,21 @@ class ModelManager:
             api_key=api_key,
             default_model=selected_config.default_model,
             base_url=selected_config.base_url,
-            timeout=selected_config.timeout,
-            max_retries=selected_config.max_retries,
+            timeout_seconds=selected_config.timeout_seconds,
+            max_retries=selected_config.provider_retries,
         )
 
         gateway = ModelGateway(
-            default_provider=selected_config.provider_name,
-            max_concurrent_requests=(
-                selected_config.max_concurrent_requests
+            default_provider=provider.provider_name,
+            max_concurrent_requests_per_provider=(
+                selected_config.max_concurrent_requests_per_provider
             ),
+            max_retries=selected_config.gateway_retries,
+            retry_base_delay=selected_config.retry_base_delay,
+            retry_max_delay=selected_config.retry_max_delay,
         )
 
-        gateway.register_provider(
-            selected_config.provider_name,
-            provider,
-        )
+        gateway.register_provider(provider)
 
         return cls(
             gateway=gateway,
@@ -112,14 +128,20 @@ class ModelManager:
             config=selected_config,
         )
 
+    @property
+    def closed(self) -> bool:
+        """Whether the manager has been shut down."""
+
+        return self._closed
+
     async def close(self) -> None:
-        """Close provider resources safely and only once."""
+        """Close the gateway and its provider resources."""
 
         if self._closed:
             return
 
-        self._closed = True
         await self.gateway.close()
+        self._closed = True
 
     async def __aenter__(self) -> ModelManager:
         if self._closed:
